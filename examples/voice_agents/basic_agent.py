@@ -25,6 +25,27 @@ logger = logging.getLogger("basic-agent")
 
 load_dotenv()
 
+# ============================================================================
+# FILLER WORD FILTERING CONFIGURATION
+# ============================================================================
+# The interruption handler filters filler words (like "uh", "umm", "hmm")
+# to prevent false interruptions during agent speech while maintaining
+# responsiveness to genuine user interruptions.
+#
+# To enable filler filtering, set these environment variables in your .env:
+#
+# ENABLE_FILLER_FILTERING=true
+# IGNORED_WORDS=uh,umm,hmm,haan
+# MIN_CONFIDENCE=0.7
+#
+# For multi-language support:
+# ENABLE_MULTI_LANGUAGE=true
+# IGNORED_WORDS_EN=uh,umm,hmm,like
+# IGNORED_WORDS_HI=haan,achha,theek
+#
+# The feature is enabled by default and works automatically with AgentSession.
+# ============================================================================
+
 
 class MyAgent(Agent):
     def __init__(self) -> None:
@@ -116,6 +137,28 @@ async def entrypoint(ctx: JobContext):
 
     # shutdown callbacks are triggered when the session is over
     ctx.add_shutdown_callback(log_usage)
+
+    # ========================================================================
+    # RUNTIME CONFIGURATION EXAMPLE (Optional)
+    # ========================================================================
+    # You can update the filler word list at runtime if needed:
+    #
+    # if session._interruption_handler:
+    #     # Update default filler words
+    #     await session._interruption_handler.update_ignored_words(
+    #         ["uh", "umm", "hmm", "like", "you know"]
+    #     )
+    #
+    #     # Update language-specific filler words
+    #     await session._interruption_handler.update_ignored_words(
+    #         ["haan", "achha", "theek", "hmm"],
+    #         language="hi"
+    #     )
+    #
+    #     # Check current metrics
+    #     metrics = session._interruption_handler.metrics
+    #     logger.info(f"Interruption metrics: {metrics.to_dict()}")
+    # ========================================================================
 
     await session.start(
         agent=MyAgent(),

@@ -51,6 +51,8 @@ from .events import (
     UserState,
     UserStateChangedEvent,
 )
+from .interruption_config import InterruptionConfig
+from .interruption_handler import InterruptionHandler
 from .ivr import IVRActivity
 from .recorder_io import RecorderIO
 from .run_result import RunResult
@@ -373,6 +375,9 @@ class AgentSession(rtc.EventEmitter[EventTypes], Generic[Userdata_T]):
         # ivr activity
         self._ivr_activity: IVRActivity | None = None
 
+        # interruption handler
+        self._interruption_handler: InterruptionHandler | None = None
+
     def emit(self, event: EventTypes, arg: AgentEvent) -> None:  # type: ignore
         self._recorded_events.append(arg)
         super().emit(event, arg)
@@ -613,6 +618,22 @@ class AgentSession(rtc.EventEmitter[EventTypes], Generic[Userdata_T]):
                         asyncio.create_task(self._ivr_activity.start(), name="_ivr_activity_start")
                     )
 
+                # Initialize interruption handler if enabled
+                interruption_config = InterruptionConfig.from_env()
+                if interruption_config.enabled:
+                    self._interruption_handler = InterruptionHandler(
+                        session=self,
+                        ignored_words=interruption_config.ignored_words,
+                        min_confidence=interruption_config.min_confidence,
+                        enable_multi_language=interruption_config.enable_multi_language,
+                        language_word_lists=interruption_config.language_word_lists,
+                    )
+                    tasks.append(
+                        asyncio.create_task(
+                            self._interruption_handler.start(), name="_interruption_handler_start"
+                        )
+                    )
+
                 current_span.set_attribute(trace_types.ATTR_ROOM_NAME, job_ctx.room.name)
                 current_span.set_attribute(trace_types.ATTR_JOB_ID, job_ctx.job.id)
                 current_span.set_attribute(trace_types.ATTR_AGENT_NAME, job_ctx.job.agent_name)
@@ -817,6 +838,9 @@ class AgentSession(rtc.EventEmitter[EventTypes], Generic[Userdata_T]):
 
             if self._ivr_activity is not None:
                 await self._ivr_activity.aclose()
+
+            if self._interruption_handler is not None:
+                await self._interruption_handler.aclose()
 
             if self._session_span:
                 self._session_span.end()

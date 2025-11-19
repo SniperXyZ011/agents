@@ -1234,14 +1234,19 @@ class AgentActivity(RecognitionHooks):
             # skip stt transcription if user_transcription is enabled on the realtime model
             return
 
-        self._session._user_input_transcribed(
-            UserInputTranscribedEvent(
-                language=ev.alternatives[0].language,
-                transcript=ev.alternatives[0].text,
-                is_final=False,
-                speaker_id=ev.alternatives[0].speaker_id,
-            ),
+        transcript_event = UserInputTranscribedEvent(
+            language=ev.alternatives[0].language,
+            transcript=ev.alternatives[0].text,
+            is_final=False,
+            speaker_id=ev.alternatives[0].speaker_id,
         )
+        
+        self._session._user_input_transcribed(transcript_event)
+
+        # Check if the transcription was filtered by the interruption handler
+        # If filtered, skip the interruption logic
+        if hasattr(transcript_event, "_filtered") and transcript_event._filtered:
+            return
 
         if ev.alternatives[0].text:
             self._interrupt_by_audio_activity()
@@ -1259,14 +1264,19 @@ class AgentActivity(RecognitionHooks):
             # skip stt transcription if user_transcription is enabled on the realtime model
             return
 
-        self._session._user_input_transcribed(
-            UserInputTranscribedEvent(
-                language=ev.alternatives[0].language,
-                transcript=ev.alternatives[0].text,
-                is_final=True,
-                speaker_id=ev.alternatives[0].speaker_id,
-            ),
+        transcript_event = UserInputTranscribedEvent(
+            language=ev.alternatives[0].language,
+            transcript=ev.alternatives[0].text,
+            is_final=True,
+            speaker_id=ev.alternatives[0].speaker_id,
         )
+        
+        self._session._user_input_transcribed(transcript_event)
+
+        # Check if the transcription was filtered by the interruption handler
+        # If filtered, skip the interruption logic
+        if hasattr(transcript_event, "_filtered") and transcript_event._filtered:
+            return
 
         self._interrupt_paused_speech_task = asyncio.create_task(
             self._interrupt_paused_speech(old_task=self._interrupt_paused_speech_task)
